@@ -1,40 +1,37 @@
 import 'package:flutter/material.dart';
-import '../../domain/repositories/currency_repository.dart';
+
+import '../../data/repositories/currency_repository_impl.dart';
 
 class CurrencyProvider extends ChangeNotifier {
-  final CurrencyRepository repository;
+  CurrencyProvider(this._repository);
 
-  CurrencyProvider(this.repository);
+  final CurrencyRepositoryImpl _repository;
 
-  bool _isLoading = false;
-  String? _errorMessage;
-  Map<String, dynamic> _rates = {};
-  String _baseCurrency = 'USD';
-
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
-  Map<String, dynamic> get rates => _rates;
-  String get baseCurrency => _baseCurrency;
+  Map<String, dynamic>? ratesResponse;
+  bool isLoading = false;
+  String? errorMessage;
 
   Future<void> loadRates() async {
     try {
-      _isLoading = true;
+      isLoading = true;
+      errorMessage = null;
       notifyListeners();
 
-      final result = await repository.getLatestRates();
-      _baseCurrency = result.base;
-      _rates = result.rates;
-      _errorMessage = null;
+      ratesResponse = await _repository.getRates();
     } catch (e) {
-      _errorMessage = e.toString();
+      errorMessage = 'Не вдалося завантажити курси валют';
     } finally {
-      _isLoading = false;
+      isLoading = false;
       notifyListeners();
     }
   }
 
-  double convert(double amount, String targetCurrency) {
-    final rate = (_rates[targetCurrency] as num?)?.toDouble() ?? 1.0;
+  double convert({
+    required double amount,
+    required String targetCurrency,
+  }) {
+    final rates = Map<String, dynamic>.from(ratesResponse?['rates'] as Map? ?? {});
+    final rate = (rates[targetCurrency] as num?)?.toDouble() ?? 0;
     return amount * rate;
   }
 }

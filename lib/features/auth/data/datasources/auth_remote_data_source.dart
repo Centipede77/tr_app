@@ -1,14 +1,17 @@
 import 'package:dio/dio.dart';
+
 import '../../../../core/network/api_endpoints.dart';
-import '../models/auth_response_model.dart';
 
 class AuthRemoteDataSource {
-  final Dio dio;
+  AuthRemoteDataSource(this._dio);
 
-  AuthRemoteDataSource(this.dio);
+  final Dio _dio;
 
-  Future<AuthResponseModel> login(String email, String password) async {
-    final response = await dio.post(
+  Future<Map<String, dynamic>> login({
+    required String email,
+    required String password,
+  }) async {
+    final response = await _dio.post(
       ApiEndpoints.login,
       data: {
         'email': email,
@@ -16,11 +19,15 @@ class AuthRemoteDataSource {
       },
     );
 
-    return AuthResponseModel.fromJson(response.data);
+    return Map<String, dynamic>.from(response.data);
   }
 
-  Future<AuthResponseModel> register(String name, String email, String password) async {
-    final response = await dio.post(
+  Future<Map<String, dynamic>> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final response = await _dio.post(
       ApiEndpoints.register,
       data: {
         'name': name,
@@ -29,6 +36,6 @@ class AuthRemoteDataSource {
       },
     );
 
-    return AuthResponseModel.fromJson(response.data);
+    return Map<String, dynamic>.from(response.data);
   }
 }

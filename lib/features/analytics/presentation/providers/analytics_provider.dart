@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
-import '../../../transactions/domain/entities/transaction_entity.dart';
+
+import '../../../transactions/data/models/transaction_model.dart';
 
 class AnalyticsProvider extends ChangeNotifier {
-  List<TransactionEntity> _transactions = [];
+  List<TransactionModel> _transactions = [];
 
-  void setTransactions(List<TransactionEntity> transactions) {
-    _transactions = transactions;
+  void setTransactions(List<TransactionModel> value) {
+    _transactions = value;
     notifyListeners();
   }
 
   double get totalIncome => _transactions
-      .where((e) => e.type == 'income')
-      .fold(0, (sum, item) => sum + item.amount);
+      .where((t) => t.isIncome)
+      .fold(0, (sum, t) => sum + t.amount);
 
   double get totalExpense => _transactions
-      .where((e) => e.type == 'expense')
-      .fold(0, (sum, item) => sum + item.amount);
+      .where((t) => t.isExpense)
+      .fold(0, (sum, t) => sum + t.amount);
 
   double get balance => totalIncome - totalExpense;
 
   Map<String, double> get expensesByCategory {
-    final Map<String, double> result = {};
-    for (final tx in _transactions.where((e) => e.type == 'expense')) {
-      result[tx.category] = (result[tx.category] ?? 0) + tx.amount;
+    final result = <String, double>{};
+    for (final item in _transactions.where((t) => t.isExpense)) {
+      result[item.category] = (result[item.category] ?? 0) + item.amount;
     }
     return result;
   }

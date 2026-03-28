@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart';
+
 class ApiEndpoints {
-  static const String baseUrl = 'http://10.0.2.2:3000';
+  static String get baseUrl =>
+      kIsWeb ? 'http://localhost:3000' : 'http://10.0.2.2:3000';
+
   static const String exchangeBaseUrl = 'https://open.er-api.com/v6';
 
-  static const String login = '/auth/login';
-  static const String register = '/auth/register';
-  static const String refresh = '/auth/refresh';
-
-  static const String transactions = '/transactions';
+  static String get login => '$baseUrl/auth/login';
+  static String get register => '$baseUrl/auth/register';
+  static String get transactions => '$baseUrl/transactions';
 
   static const String latestRates = '$exchangeBaseUrl/latest/USD';
 }

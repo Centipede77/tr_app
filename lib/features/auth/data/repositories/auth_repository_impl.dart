@@ -1,41 +1,45 @@
 import '../../../../core/storage/secure_storage_service.dart';
-import '../../domain/entities/user_entity.dart';
-import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_data_source.dart';
 
-class AuthRepositoryImpl implements AuthRepository {
-  final AuthRemoteDataSource remoteDataSource;
-  final SecureStorageService secureStorage;
-
+class AuthRepositoryImpl {
   AuthRepositoryImpl({
     required this.remoteDataSource,
     required this.secureStorage,
   });
 
-  @override
-  Future<UserEntity> login(String email, String password) async {
-    final result = await remoteDataSource.login(email, password);
-    await secureStorage.saveAccessToken(result.accessToken);
-    await secureStorage.saveRefreshToken(result.refreshToken);
-    return result.user;
+  final AuthRemoteDataSource remoteDataSource;
+  final SecureStorageService secureStorage;
+
+  Future<void> login({
+    required String email,
+    required String password,
+  }) async {
+    final data = await remoteDataSource.login(
+      email: email,
+      password: password,
+    );
+    await secureStorage.saveToken(data['accessToken'] as String);
   }
 
-  @override
-  Future<UserEntity> register(String name, String email, String password) async {
-    final result = await remoteDataSource.register(name, email, password);
-    await secureStorage.saveAccessToken(result.accessToken);
-    await secureStorage.saveRefreshToken(result.refreshToken);
-    return result.user;
+  Future<void> register({
+    required String name,
+    required String email,
+    required String password,
+  }) async {
+    final data = await remoteDataSource.register(
+      name: name,
+      email: email,
+      password: password,
+    );
+    await secureStorage.saveToken(data['accessToken'] as String);
   }
 
-  @override
-  Future<void> logout() async {
-    await secureStorage.clearTokens();
-  }
-
-  @override
   Future<bool> isAuthenticated() async {
-    final token = await secureStorage.getAccessToken();
+    final token = await secureStorage.readToken();
     return token != null && token.isNotEmpty;
+  }
+
+  Future<void> logout() async {
+    await secureStorage.deleteToken();
   }
 }

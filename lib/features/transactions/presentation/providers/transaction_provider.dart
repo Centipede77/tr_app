@@ -1,79 +1,81 @@
 import 'package:flutter/material.dart';
-import 'package:uuid/uuid.dart';
-import '../../domain/entities/transaction_entity.dart';
-import '../../domain/repositories/transaction_repository.dart';
+
+import '../../data/models/transaction_model.dart';
+import '../../data/repositories/transaction_repository_impl.dart';
 
 class TransactionProvider extends ChangeNotifier {
-  final TransactionRepository repository;
+  TransactionProvider(this._repository);
 
-  TransactionProvider(this.repository);
+  final TransactionRepositoryImpl _repository;
 
-  List<TransactionEntity> _transactions = [];
-  bool _isLoading = false;
-  String _filter = 'all';
-  String? _errorMessage;
+  List<TransactionModel> transactions = [];
+  String selectedFilter = 'all';
+  bool isLoading = false;
+  String? errorMessage;
 
-  List<TransactionEntity> get transactions {
-    if (_filter == 'income') {
-      return _transactions.where((e) => e.type == 'income').toList();
+  List<TransactionModel> get filteredTransactions {
+    if (selectedFilter == 'income') {
+      return transactions.where((t) => t.isIncome).toList();
     }
-    if (_filter == 'expense') {
-      return _transactions.where((e) => e.type == 'expense').toList();
+    if (selectedFilter == 'expense') {
+      return transactions.where((t) => t.isExpense).toList();
     }
-    return _transactions;
+    return transactions;
   }
-
-  bool get isLoading => _isLoading;
-  String? get errorMessage => _errorMessage;
-  String get filter => _filter;
 
   Future<void> loadTransactions() async {
     try {
-      _isLoading = true;
+      isLoading = true;
+      errorMessage = null;
       notifyListeners();
 
-      _transactions = await repository.getTransactions();
-      _errorMessage = null;
+      transactions = await _repository.getTransactions();
     } catch (e) {
-      _errorMessage = e.toString();
+      errorMessage = 'Не вдалося завантажити транзакції';
     } finally {
-      _isLoading = false;
+      isLoading = false;
       notifyListeners();
     }
   }
 
-  void setFilter(String value) {
-    _filter = value;
+  void setFilter(String filter) {
+    selectedFilter = filter;
     notifyListeners();
   }
 
-  Future<void> addTransaction({
-    required double amount,
-    required String category,
-    required String description,
-    required DateTime date,
-    required String type,
-  }) async {
-    final transaction = TransactionEntity(
-      id: const Uuid().v4(),
-      amount: amount,
-      category: category,
-      description: description,
-      date: date,
-      type: type,
-    );
-
-    await repository.addTransaction(transaction);
-    await loadTransactions();
+  Future<bool> addTransaction(TransactionModel transaction) async {
+    try {
+      await _repository.addTransaction(transaction);
+      await loadTransactions();
+      return true;
+    } catch (e) {
+      errorMessage = 'Не вдалося додати транзакцію';
+      notifyListeners();
+      return false;
+    }
   }
 
-  Future<void> updateTransaction(TransactionEntity transaction) async {
-    await repository.updateTransaction(transaction);
-    await loadTransactions();
+  Future<bool> updateTransaction(TransactionModel transaction) async {
+    try {
+      await _repository.updateTransaction(transaction);
+      await loadTransactions();
+      return true;
+    } catch (e) {
+      errorMessage = 'Не вдалося оновити транзакцію';
+      notifyListeners();
+      return false;
+    }
   }
 
-  Future<void> deleteTransaction(String id) async {
-    await repository.deleteTransaction(id);
-    await loadTransactions();
+  Future<bool> deleteTransaction(String id) async {
+    try {
+      await _repository.deleteTransaction(id);
+      await loadTransactions();
+      return true;
+    } catch (e) {
+      errorMessage = 'Не вдалося видалити транзакцію';
+      notifyListeners();
+      return false;
+    }
   }
 }

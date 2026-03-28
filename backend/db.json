@@ -1,0 +1,48 @@
+{
+  "users": [
+    {
+      "id": "u1",
+      "name": "Demo User",
+      "email": "demo@test.com",
+      "password": "123456"
+    }
+  ],
+  "transactions": [
+    {
+      "id": "t1",
+      "userId": "u1",
+      "amount": 15000,
+      "category": "Salary",
+      "description": "Monthly salary",
+      "date": "2026-03-20T00:00:00.000",
+      "type": "income"
+    },
+    {
+      "id": "t2",
+      "userId": "u1",
+      "amount": 1200,
+      "category": "Food",
+      "description": "Groceries",
+      "date": "2026-03-21T00:00:00.000",
+      "type": "expense"
+    },
+    {
+      "id": "1774657075915",
+      "userId": "u1",
+      "amount": 27850,
+      "category": "Зарплата",
+      "description": "Зарплата за місяць",
+      "date": "2026-04-30T00:00:00.000",
+      "type": "income"
+    },
+    {
+      "id": "1774657115414",
+      "userId": "u1",
+      "amount": 15000,
+      "category": "Розваги",
+      "description": "",
+      "date": "2026-05-01T00:00:00.000",
+      "type": "expense"
+    }
+  ]
+}

@@ -1,36 +1,38 @@
 import 'package:dio/dio.dart';
+
 import '../../../../core/network/api_endpoints.dart';
 import '../models/transaction_model.dart';
 
 class TransactionRemoteDataSource {
-  final Dio dio;
+  TransactionRemoteDataSource(this._dio);
 
-  TransactionRemoteDataSource(this.dio);
+  final Dio _dio;
 
   Future<List<TransactionModel>> getTransactions() async {
-    final response = await dio.get(ApiEndpoints.transactions);
-    return (response.data as List)
-        .map((e) => TransactionModel.fromJson(e))
-        .toList();
-  }
-
-  Future<TransactionModel> addTransaction(TransactionModel model) async {
-    final response = await dio.post(
+    final response = await _dio.get(
       ApiEndpoints.transactions,
-      data: model.toJson(),
+      queryParameters: {'_sort': 'date', '_order': 'desc'},
     );
-    return TransactionModel.fromJson(response.data);
+
+    final list = List<Map<String, dynamic>>.from(response.data as List);
+    return list.map(TransactionModel.fromJson).toList();
   }
 
-  Future<TransactionModel> updateTransaction(TransactionModel model) async {
-    final response = await dio.put(
-      '${ApiEndpoints.transactions}/${model.id}',
-      data: model.toJson(),
+  Future<void> addTransaction(TransactionModel transaction) async {
+    await _dio.post(
+      ApiEndpoints.transactions,
+      data: transaction.toJson(),
     );
-    return TransactionModel.fromJson(response.data);
+  }
+
+  Future<void> updateTransaction(TransactionModel transaction) async {
+    await _dio.put(
+      '${ApiEndpoints.transactions}/${transaction.id}',
+      data: transaction.toJson(),
+    );
   }
 
   Future<void> deleteTransaction(String id) async {
-    await dio.delete('${ApiEndpoints.transactions}/$id');
+    await _dio.delete('${ApiEndpoints.transactions}/$id');
   }
 }

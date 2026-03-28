@@ -1,34 +1,34 @@
 import '../../../../core/storage/cache_service.dart';
-import '../../domain/repositories/currency_repository.dart';
 import '../datasources/currency_remote_data_source.dart';
-import '../models/currency_rate_model.dart';
 
-class CurrencyRepositoryImpl implements CurrencyRepository {
-  final CurrencyRemoteDataSource remoteDataSource;
-  final CacheService cacheService;
-
+class CurrencyRepositoryImpl {
   CurrencyRepositoryImpl({
     required this.remoteDataSource,
     required this.cacheService,
   });
 
-  static const String ratesKey = 'currency_rates';
+  final CurrencyRemoteDataSource remoteDataSource;
+  final CacheService cacheService;
 
-  @override
-  Future<CurrencyRateModel> getLatestRates() async {
-    final cached = cacheService.getData<Map>(ratesKey);
+  static const _cacheKey = 'rates_cache';
 
+  Future<Map<String, dynamic>> getRates() async {
+    final cached = cacheService.readJson(_cacheKey);
     if (cached != null) {
-      final model = CurrencyRateModel.fromCache(Map<String, dynamic>.from(cached));
-      final diff = DateTime.now().millisecondsSinceEpoch - model.timestamp;
-
-      if (diff < const Duration(hours: 1).inMilliseconds) {
-        return model;
+      final savedAt = DateTime.tryParse(cached['savedAt']?.toString() ?? '');
+      if (savedAt != null && DateTime.now().difference(savedAt).inMinutes < 60) {
+        return Map<String, dynamic>.from(cached['data'] as Map);
       }
     }
 
-    final fresh = await remoteDataSource.getLatestRates();
-    await cacheService.saveData(ratesKey, fresh.toJson());
+    final fresh = await remoteDataSource.getRates();
+    await cacheService.saveJson(
+      _cacheKey,
+      {
+        'savedAt': DateTime.now().toIso8601String(),
+        'data': fresh,
+      },
+    );
     return fresh;
   }
 }

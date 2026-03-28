@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../domain/entities/transaction_entity.dart';
+
+import '../../data/models/transaction_model.dart';
 import '../providers/transaction_provider.dart';
 
 class AddEditTransactionScreen extends StatefulWidget {
-  final TransactionEntity? transaction;
+  const AddEditTransactionScreen({
+    super.key,
+    this.transaction,
+  });
 
-  const AddEditTransactionScreen({super.key, this.transaction});
+  final TransactionModel? transaction;
 
   @override
   State<AddEditTransactionScreen> createState() => _AddEditTransactionScreenState();
@@ -14,113 +18,181 @@ class AddEditTransactionScreen extends StatefulWidget {
 
 class _AddEditTransactionScreenState extends State<AddEditTransactionScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _amountController = TextEditingController();
-  final _categoryController = TextEditingController();
-  final _descriptionController = TextEditingController();
-
+  late final TextEditingController _amountController;
+  late final TextEditingController _categoryController;
+  late final TextEditingController _descriptionController;
+  late DateTime _selectedDate;
   late String _type;
-  late DateTime _date;
 
   @override
   void initState() {
     super.initState();
-    final tx = widget.transaction;
-    _amountController.text = tx?.amount.toString() ?? '';
-    _categoryController.text = tx?.category ?? '';
-    _descriptionController.text = tx?.description ?? '';
-    _type = tx?.type ?? 'expense';
-    _date = tx?.date ?? DateTime.now();
+    final transaction = widget.transaction;
+    _amountController = TextEditingController(
+      text: transaction != null ? transaction.amount.toString() : '',
+    );
+    _categoryController = TextEditingController(
+      text: transaction?.category ?? '',
+    );
+    _descriptionController = TextEditingController(
+      text: transaction?.description ?? '',
+    );
+    _selectedDate = transaction?.date ?? DateTime.now();
+    _type = transaction?.type ?? 'expense';
+  }
+
+  @override
+  void dispose() {
+    _amountController.dispose();
+    _categoryController.dispose();
+    _descriptionController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _selectedDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
+
+    if (date != null) {
+      setState(() => _selectedDate = date);
+    }
+  }
+
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    final provider = context.read<TransactionProvider>();
+    final existing = widget.transaction;
+
+    final transaction = TransactionModel(
+      id: existing?.id ?? DateTime.now().millisecondsSinceEpoch.toString(),
+      userId: existing?.userId ?? 'me',
+      amount: double.parse(_amountController.text.trim()),
+      category: _categoryController.text.trim(),
+      description: _descriptionController.text.trim(),
+      date: _selectedDate,
+      type: _type,
+    );
+
+    final ok = existing == null
+        ? await provider.addTransaction(transaction)
+        : await provider.updateTransaction(transaction);
+
+    if (!mounted) return;
+
+    if (ok) {
+      Navigator.of(context).pop();
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(provider.errorMessage ?? 'Помилка')),
+      );
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.read<TransactionProvider>();
+    final isEdit = widget.transaction != null;
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.transaction == null ? 'Додати транзакцію' : 'Редагувати'),
+        title: Text(isEdit ? 'Редагувати транзакцію' : 'Додати транзакцію'),
       ),
-      body: Padding(
+      body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
-        child: Form(
-          key: _formKey,
-          child: ListView(
-            children: [
-              TextFormField(
-                controller: _amountController,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Сума'),
-                validator: (value) => value == null || value.isEmpty ? 'Введіть суму' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _categoryController,
-                decoration: const InputDecoration(labelText: 'Категорія'),
-                validator: (value) => value == null || value.isEmpty ? 'Введіть категорію' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _descriptionController,
-                decoration: const InputDecoration(labelText: 'Опис'),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                value: _type,
-                items: const [
-                  DropdownMenuItem(value: 'income', child: Text('Дохід')),
-                  DropdownMenuItem(value: 'expense', child: Text('Витрата')),
-                ],
-                onChanged: (value) => setState(() => _type = value!),
-                decoration: const InputDecoration(labelText: 'Тип'),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text('Дата: ${_date.toString().split(' ').first}'),
-                trailing: const Icon(Icons.calendar_today),
-                onTap: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _date,
-                    firstDate: DateTime(2020),
-                    lastDate: DateTime(2100),
-                  );
-                  if (picked != null) {
-                    setState(() => _date = picked);
-                  }
-                },
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () async {
-                  if (!_formKey.currentState!.validate()) return;
-
-                  if (widget.transaction == null) {
-                    await provider.addTransaction(
-                      amount: double.parse(_amountController.text),
-                      category: _categoryController.text.trim(),
-                      description: _descriptionController.text.trim(),
-                      date: _date,
-                      type: _type,
-                    );
-                  } else {
-                    await provider.updateTransaction(
-                      TransactionEntity(
-                        id: widget.transaction!.id,
-                        amount: double.parse(_amountController.text),
-                        category: _categoryController.text.trim(),
-                        description: _descriptionController.text.trim(),
-                        date: _date,
-                        type: _type,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Form(
+                  key: _formKey,
+                  child: Column(
+                    children: [
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(
+                            value: 'expense',
+                            label: Text('Витрата'),
+                            icon: Icon(Icons.arrow_downward),
+                          ),
+                          ButtonSegment(
+                            value: 'income',
+                            label: Text('Дохід'),
+                            icon: Icon(Icons.arrow_upward),
+                          ),
+                        ],
+                        selected: {_type},
+                        onSelectionChanged: (value) {
+                          setState(() => _type = value.first);
+                        },
                       ),
-                    );
-                  }
-
-                  if (mounted) Navigator.pop(context);
-                },
-                child: const Text('Зберегти'),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _amountController,
+                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                        decoration: const InputDecoration(
+                          labelText: 'Сума',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) {
+                          final parsed = double.tryParse(value ?? '');
+                          if (parsed == null || parsed <= 0) {
+                            return 'Введи коректну суму';
+                          }
+                          return null;
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _categoryController,
+                        decoration: const InputDecoration(
+                          labelText: 'Категорія',
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty ? 'Введи категорію' : null,
+                      ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _descriptionController,
+                        maxLines: 3,
+                        decoration: const InputDecoration(
+                          labelText: 'Опис',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: const Text('Дата'),
+                        subtitle: Text(
+                          '${_selectedDate.day.toString().padLeft(2, '0')}.'
+                          '${_selectedDate.month.toString().padLeft(2, '0')}.'
+                          '${_selectedDate.year}',
+                        ),
+                        trailing: OutlinedButton(
+                          onPressed: _pickDate,
+                          child: const Text('Обрати'),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton(
+                          onPressed: _save,
+                          child: Text(isEdit ? 'Зберегти зміни' : 'Додати'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ],
+            ),
           ),
         ),
       ),
